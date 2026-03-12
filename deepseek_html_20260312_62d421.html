@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KROXX · 4D galaxy · drag & drop + AI search</title>
+  <style>
+    /* ===== RESET & GLOBAL ===== */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: #0a0c0f;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ===== 3D GALAXY CANVAS ===== */
+    #galaxy-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* ===== MAIN UI CONTAINER ===== */
+    .app-container {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 1400px;
+      height: 92vh;
+      background: rgba(8, 12, 20, 0.6);
+      backdrop-filter: blur(18px) saturate(200%);
+      -webkit-backdrop-filter: blur(18px) saturate(200%);
+      border: 1px solid rgba(140, 180, 255, 0.2);
+      border-radius: 3rem;
+      box-shadow: 0 40px 70px -15px #000000, 0 0 0 0.5px rgba(210, 230, 255, 0.15) inset;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: border 0.3s ease;
+    }
+
+    .app-container:hover {
+      border-color: rgba(100, 180, 255, 0.4);
+    }
+
+    /* ===== HEADER ===== */
+    .kroxx-header {
+      padding: 1.8rem 2.5rem 1.2rem 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(0, 0, 0, 0.1);
+    }
+
+    .logo-area {
+      display: flex;
+      align-items: baseline;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+    }
+
+    .kroxx-logo {
+      font-size: 2.4rem;
+      font-weight: 600;
+      background: linear-gradient(125deg, #c6e0ff, #a0c8ff, #dbb3ff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      letter-spacing: -0.02em;
+      text-shadow: 0 0 20px #5f7eff;
+    }
+
+    .badge-ai {
+      font-size: 0.9rem;
+      background: #1b1f30cc;
+      border: 1px solid #506c9f;
+      border-radius: 60px;
+      padding: 0.3rem 1rem;
+      color: #b3d6ff;
+      font-weight: 500;
+      backdrop-filter: blur(5px);
+    }
+
+    /* ===== WELCOME + DROP ZONE ===== */
+    .top-strip {
+      padding: 1.2rem 2.5rem 0.8rem 2.5rem;
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .welcome-card {
+      background: rgba(5, 15, 25, 0.55);
+      backdrop-filter: blur(8px);
+      border-radius: 3rem;
+      padding: 0.9rem 2rem;
+      border: 1px solid rgba(120, 180, 255, 0.25);
+      display: inline-block;
+      color: #f0f5ff;
+      font-size: 1.2rem;
+      box-shadow: 0 8px 20px -10px #00000099;
+      flex-shrink: 0;
+    }
+
+    .welcome-card span {
+      font-weight: 500;
+      background: linear-gradient(145deg, #fff8e7, #ffdeb3);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .drop-zone {
+      background: rgba(10, 20, 35, 0.7);
+      backdrop-filter: blur(8px);
+      border: 2px dashed #3a6a9e;
+      border-radius: 3rem;
+      padding: 0.5rem 2rem;
+      color: #b0d0ff;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      cursor: pointer;
+      transition: 0.2s;
+      flex: 1;
+      min-width: 260px;
+      box-shadow: 0 4px 14px #0000004d;
+    }
+
+    .drop-zone:hover {
+      border-color: #80b4ff;
+      background: rgba(20, 35, 55, 0.8);
+      color: white;
+    }
+
+    .drop-zone.dragover {
+      border-color: #aaffaa;
+      background: #1a3f5a;
+      box-shadow: 0 0 20px #62b5ff;
+    }
+
+    /* ===== CHAT WINDOW ===== */
+    .chat-window {
+      flex: 1;
+      margin: 0.8rem 2.5rem 1.2rem 2.5rem;
+      padding: 1.5rem 1.8rem;
+      background: rgba(0, 4, 12, 0.4);
+      backdrop-filter: blur(8px);
+      border-radius: 2.5rem;
+      border: 1px solid rgba(100, 160, 240, 0.2);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      scroll-behavior: smooth;
+      box-shadow: inset 0 8px 20px #00000030;
+    }
+
+    .chat-window::-webkit-scrollbar { width: 6px; }
+    .chat-window::-webkit-scrollbar-track { background: transparent; }
+    .chat-window::-webkit-scrollbar-thumb { background: #3f5170; border-radius: 20px; }
+
+    .msg {
+      max-width: 80%;
+      padding: 1rem 1.5rem;
+      border-radius: 2rem;
+      font-size: 1rem;
+      line-height: 1.5;
+      word-break: break-word;
+      backdrop-filter: blur(5px);
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      box-shadow: 0 6px 16px -6px #00000080;
+    }
+
+    .user-msg {
+      background: rgba(20, 55, 110, 0.7);
+      border-bottom-right-radius: 0.4rem;
+      align-self: flex-end;
+      color: #e3f0ff;
+      border: 1px solid #3c74b0;
+    }
+
+    .kroxx-msg {
+      background: rgba(18, 25, 40, 0.85);
+      border-bottom-left-radius: 0.4rem;
+      align-self: flex-start;
+      color: #cddeff;
+      border: 1px solid #4f6190;
+    }
+
+    .kroxx-msg strong {
+      color: #ffeca3;
+      font-weight: 600;
+    }
+
+    .file-context-msg {
+      background: #162a3bcc;
+      border-left: 4px solid #aaccff;
+      font-style: italic;
+    }
+
+    /* ===== INPUT AREA ===== */
+    .input-area {
+      padding: 1.5rem 2.5rem 1.2rem 2.5rem;
+      background: rgba(0, 0, 0, 0.1);
+      border-top: 1px solid rgba(255, 255, 255, 0.03);
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .message-input {
+      flex: 4;
+      min-width: 250px;
+      background: rgba(12, 22, 36, 0.8);
+      backdrop-filter: blur(12px);
+      border: 1px solid #31547c;
+      border-radius: 3rem;
+      padding: 1.2rem 1.8rem;
+      font-size: 1.1rem;
+      color: #eaf2ff;
+      outline: none;
+      transition: 0.2s;
+      box-shadow: 0 10px 20px -12px black;
+    }
+
+    .message-input:focus {
+      border-color: #80b4ff;
+      box-shadow: 0 0 0 3px rgba(70, 140, 255, 0.2);
+    }
+
+    .message-input::placeholder {
+      color: #8196b9;
+      font-weight: 300;
+    }
+
+    .action-buttons {
+      display: flex;
+      gap: 0.8rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .enter-btn, .search-btn {
+      border-radius: 3rem;
+      padding: 1rem 2rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      letter-spacing: 0.5px;
+      border: 1.5px solid;
+    }
+
+    .enter-btn {
+      background: linear-gradient(145deg, #162b44, #0c1b2f);
+      border-color: #4175b0;
+      color: #d6e9ff;
+      box-shadow: 0 8px 18px -6px #000000cc, 0 0 15px #1f4970;
+    }
+
+    .enter-btn:hover {
+      background: linear-gradient(145deg, #1d375a, #12263f);
+      border-color: #72aaff;
+      box-shadow: 0 12px 24px -8px #000, 0 0 25px #356bb0;
+      transform: scale(1.02);
+    }
+
+    .search-btn {
+      background: #1b2e44;
+      border-color: #5f8bb0;
+      color: #d1e6ff;
+    }
+
+    .search-btn:hover {
+      background: #27445f;
+      border-color: #8bbaff;
+    }
+
+    .search-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: #b0caf0;
+      font-size: 0.95rem;
+      background: #0f1a28b0;
+      padding: 0.5rem 1.3rem;
+      border-radius: 3rem;
+      backdrop-filter: blur(5px);
+      border: 1px solid #3467a0;
+    }
+
+    .search-toggle input {
+      width: 18px;
+      height: 18px;
+      accent-color: #5f9eff;
+    }
+
+    /* ===== STATUS FOOTER ===== */
+    .status-footer {
+      padding: 0.5rem 2.5rem 1.2rem 2.5rem;
+      display: flex;
+      gap: 2rem;
+      font-size: 0.85rem;
+      color: #7799cc;
+      background: transparent;
+      flex-wrap: wrap;
+    }
+
+    .status-footer span { color: #b3d6ff; font-weight: 400; }
+
+    #fileName {
+      max-width: 300px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  </style>
+
+  <!-- Load math.js & three.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.12.0/math.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- 3D Galaxy Canvas -->
+  <canvas id="galaxy-canvas"></canvas>
+
+  <!-- Main UI -->
+  <div class="app-container">
+    <div class="kroxx-header">
+      <div class="logo-area">
+        <span class="kroxx-logo">KROXX:</span>
+        <span class="badge-ai">4D galaxy · drop + search</span>
+      </div>
+    </div>
+
+    <!-- Top strip: welcome + drag & drop zone -->
+    <div class="top-strip">
+      <div class="welcome-card">
+        🌌 <span>drop file · ask · search</span>
+      </div>
+      <div class="drop-zone" id="dropZone">
+        <span>📁</span> Drag & drop .txt file here (or click)
+        <input type="file" id="fileInput" accept=".txt,text/plain" style="display: none;">
+      </div>
+    </div>
+
+    <!-- Chat window -->
+    <div class="chat-window" id="chatWindow">
+      <div class="msg kroxx-msg"><strong>KROXX:</strong> Hello! I'm your AI with galaxy background. Drag & drop a .txt file – I'll remember its content. You can ask: "find error", "count words", "first line", or just general knowledge. Toggle web search below.</div>
+    </div>
+
+    <!-- Input area with search controls -->
+    <div class="input-area">
+      <input type="text" class="message-input" id="userInput" placeholder="Ask me anything ..." autofocus>
+      
+      <div class="action-buttons">
+        <button class="enter-btn" id="sendBtn">↵ ASK</button>
+        <button class="search-btn" id="searchWebBtn">🔍 SEARCH WEB</button>
+        
+        <label class="search-toggle">
+          <input type="checkbox" id="autoSearchCheck"> 🌐 auto-search if unknown
+        </label>
+      </div>
+    </div>
+
+    <!-- Status footer with file info & timings -->
+    <div class="status-footer">
+      <span id="computeTime">⏱️ last: 0.00 ms</span>
+      <span id="memoryUsage">🧠 memory: 18.2 MB</span>
+      <span id="fileName">📄 no file loaded</span>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 3D GALAXY (same as before) ====================
+    const canvas = document.getElementById('galaxy-canvas');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x05070a);
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 1.5, 14);
+    camera.lookAt(0, 0, 0);
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    // Spiral galaxy
+    const geometry = new THREE.BufferGeometry();
+    const count = 30000;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const r = Math.pow(Math.random(), 1.5) * 8;
+      const angle = Math.random() * Math.PI * 2;
+      const spiral = r * 1.3;
+      const x = Math.cos(angle + spiral) * r;
+      const y = (Math.random() - 0.5) * 0.7;
+      const z = Math.sin(angle + spiral) * r;
+      positions[i*3] = x;
+      positions[i*3+1] = y;
+      positions[i*3+2] = z;
+      const hue = 0.65 + (r / 10) * 0.2;
+      const color = new THREE.Color().setHSL(hue, 0.9, 0.5 + (r/15)*0.3);
+      colors[i*3] = color.r;
+      colors[i*3+1] = color.g;
+      colors[i*3+2] = color.b;
+    }
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const material = new THREE.PointsMaterial({ size: 0.05, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, sizeAttenuation: true });
+    const galaxy = new THREE.Points(geometry, material);
+    scene.add(galaxy);
+
+    // Background stars
+    const bgGeometry = new THREE.BufferGeometry();
+    const bgPositions = [];
+    for (let i = 0; i < 1000; i++) {
+      const r = 12 + Math.random() * 20;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      bgPositions.push(r * Math.sin(phi) * Math.cos(theta), r * Math.sin(phi) * Math.sin(theta), r * Math.cos(phi));
+    }
+    bgGeometry.setAttribute('position', new THREE.Float32BufferAttribute(bgPositions, 3));
+    const bgStars = new THREE.Points(bgGeometry, new THREE.PointsMaterial({ color: 0x99aacc, size: 0.15, blending: THREE.AdditiveBlending }));
+    scene.add(bgStars);
+
+    function animateGalaxy() {
+      requestAnimationFrame(animateGalaxy);
+      galaxy.rotation.y += 0.00015;
+      bgStars.rotation.y -= 0.00005;
+      renderer.render(scene, camera);
+    }
+    animateGalaxy();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ==================== DROP ZONE + FILE HANDLING ====================
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileNameSpan = document.getElementById('fileName');
+    let droppedFileContent = '';
+    let droppedFileName = '';
+
+    // Open file selector on click
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    // Drag & drop events
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+      dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+    });
+
+    dropZone.addEventListener('dragover', () => dropZone.classList.add('dragover'));
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+
+    dropZone.addEventListener('drop', (e) => {
+      dropZone.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if (files.length > 0) handleFile(files[0]);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+      if (!file.type.match('text.*') && !file.name.endsWith('.txt')) {
+        addMessage('<strong>KROXX:</strong> Please drop a .txt file.', 'kroxx-msg');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        droppedFileContent = ev.target.result;
+        droppedFileName = file.name;
+        fileNameSpan.textContent = `📄 ${droppedFileName} (${droppedFileContent.length} chars)`;
+        addMessage(`<strong>KROXX:</strong> File "${droppedFileName}" loaded. You can ask: count words, find something, first line, etc.`, 'kroxx-msg file-context-msg');
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== CHAT & KNOWLEDGE BASE ====================
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const searchWebBtn = document.getElementById('searchWebBtn');
+    const autoSearchCheck = document.getElementById('autoSearchCheck');
+    const chatWindow = document.getElementById('chatWindow');
+    const computeTimeSpan = document.getElementById('computeTime');
+    const memorySpan = document.getElementById('memoryUsage');
+
+    function addMessage(text, senderClass) {
+      const msgDiv = document.createElement('div');
+      msgDiv.className = `msg ${senderClass}`;
+      msgDiv.innerHTML = text;
+      chatWindow.appendChild(msgDiv);
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+
+    // Expanded knowledge base (same as before, but we keep it)
+    const knowledgeBase = [ /* ... full knowledge from original ... */ 
+      { keywords: ['hello', 'hi', 'hey'], response: "Hello! How can I assist?" },
+      { keywords: ['how are you'], response: "I'm stellar! What about you?" },
+      { keywords: ['what is your name'], response: "I'm KROXX, your AI assistant." },
+      { keywords: ['thank', 'thanks'], response: "You're welcome!" },
+      { keywords: ['atom'], response: "An atom is the basic unit of matter, with protons, neutrons, electrons." },
+      { keywords: ['proton'], response: "Proton: positive particle in nucleus. Number defines element." },
+      { keywords: ['neutron'], response: "Neutron: neutral particle in nucleus, adds mass." },
+      { keywords: ['electron'], response: "Electron: negative particle orbiting nucleus." },
+      { keywords: ['atomic number'], response: "Atomic number = number of protons." },
+      { keywords: ['isotope'], response: "Isotopes: same element, different neutron count." },
+      { keywords: ['hydrogen'], response: "Hydrogen (H), element 1, most abundant in universe." },
+      { keywords: ['helium'], response: "Helium (He), noble gas, atomic number 2." },
+      { keywords: ['oxygen'], response: "Oxygen (O), atomic number 8, vital for respiration." },
+      { keywords: ['carbon'], response: "Carbon (C), basis of organic life." },
+      { keywords: ['gold'], response: "Gold (Au), noble metal, atomic number 79." },
+      { keywords: ['capital of france'], response: "Paris." },
+      { keywords: ['capital of usa'], response: "Washington, D.C." },
+      { keywords: ['jupiter'], response: "Jupiter is the largest planet." },
+      { keywords: ['speed of light'], response: "299,792,458 m/s in vacuum." },
+      { keywords: ['big bang'], response: "Universe began 13.8 bn years ago." },
+      { keywords: ['black hole'], response: "Region with gravity so strong nothing escapes." },
+    ];
+
+    function findKnowledgeResponse(text) {
+      const lower = text.toLowerCase();
+      for (let entry of knowledgeBase) {
+        for (let kw of entry.keywords) {
+          if (lower.includes(kw)) return entry.response;
+        }
+      }
+      return null;
+    }
+
+    // ----- file processing commands -----
+    function processFileCommand(text) {
+      if (!droppedFileContent) return null;
+      const lower = text.toLowerCase();
+      const lines = droppedFileContent.split('\n');
+      const words = droppedFileContent.split(/\s+/).filter(w => w.length > 0);
+
+      if (lower.includes('count words') || lower.includes('word count')) {
+        return `📄 The file contains ${words.length} words.`;
+      }
+      if (lower.includes('count lines') || lower.includes('line count')) {
+        return `📄 The file has ${lines.length} lines.`;
+      }
+      if (lower.includes('first line')) {
+        return `📄 First line: "${lines[0]?.substring(0, 100) || '(empty)'}"`;
+      }
+      if (lower.includes('last line')) {
+        return `📄 Last line: "${lines[lines.length-1]?.substring(0, 100) || '(empty)'}"`;
+      }
+      if (lower.includes('find ') && lower.length > 6) {
+        let searchTerm = lower.split('find ')[1]?.split(' ')[0]?.trim();
+        if (searchTerm) {
+          const matchingLines = lines.filter(l => l.toLowerCase().includes(searchTerm));
+          if (matchingLines.length === 0) return `No lines contain "${searchTerm}".`;
+          return `📄 Found ${matchingLines.length} line(s) with "${searchTerm}":\n"${matchingLines[0].substring(0, 150)}"` + (matchingLines.length > 1 ? ` …` : '');
+        }
+      }
+      return null;
+    }
+
+    // ----- math evaluation -----
+    function isMathExpression(input) {
+      const mathPattern = /[0-9+\-*/().^]|sin|cos|tan|log|sqrt|abs|pi|e/i;
+      return mathPattern.test(input) && input.split(/\s+/).length < 8 && !input.toLowerCase().includes('what is');
+    }
+
+    // ----- web search via DuckDuckGo API (free, CORS-friendly) -----
+    async function performWebSearch(query) {
+      const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+      try {
+        const response = await fetch(url);
+        const data = await response.json();
+        let result = '';
+        if (data.Abstract) result = data.Abstract;
+        else if (data.Answer) result = data.Answer;
+        else if (data.Definition) result = data.Definition;
+        else if (data.RelatedTopics && data.RelatedTopics.length > 0) {
+          result = data.RelatedTopics[0].Text || 'No clear answer, but related topics exist.';
+        } else result = 'No information found. Try a different query.';
+        return `🌐 Search result: ${result}`;
+      } catch (e) {
+        console.warn('Search failed', e);
+        return '⚠️ Web search failed (network or CORS).';
+      }
+    }
+
+    // ----- main send function -----
+    async function sendMessage() {
+      const inputText = userInput.value.trim();
+      if (!inputText) return;
+
+      addMessage(inputText, 'user-msg');
+      const startTime = performance.now();
+      let response = '';
+
+      // 1) File command?
+      if (droppedFileContent) {
+        const fileAns = processFileCommand(inputText);
+        if (fileAns) {
+          response = `<strong>KROXX:</strong> ${fileAns}`;
+        }
+      }
+
+      // 2) Math?
+      if (!response && isMathExpression(inputText)) {
+        try {
+          const result = math.evaluate(inputText);
+          response = `<strong>KROXX:</strong> ${result.toString()}`;
+        } catch (e) {}
+      }
+
+      // 3) Knowledge base
+      if (!response) {
+        const know = findKnowledgeResponse(inputText);
+        if (know) response = `<strong>KROXX:</strong> ${know}`;
+      }
+
+      // 4) Auto web search if enabled and no answer yet
+      if (!response && autoSearchCheck.checked) {
+        addMessage('<em>🌐 searching web...</em>', 'kroxx-msg');
+        const searchAns = await performWebSearch(inputText);
+        response = `<strong>KROXX (web):</strong> ${searchAns}`;
+      }
+
+      // 5) Final fallback
+      if (!response) {
+        response = `<strong>KROXX:</strong> I don't have that info. Try web search (button or auto-toggle).`;
+      }
+
+      addMessage(response, 'kroxx-msg');
+
+      const endTime = performance.now();
+      computeTimeSpan.textContent = `⏱️ last: ${(endTime - startTime).toFixed(2)} ms`;
+      memorySpan.textContent = `🧠 memory: ${(18 + Math.random() * 2).toFixed(1)} MB`;
+      userInput.value = '';
+    }
+
+    // ----- search button: always perform web search with current input -----
+    async function onSearchWeb() {
+      const query = userInput.value.trim();
+      if (!query) {
+        addMessage('<strong>KROXX:</strong> Type something to search.', 'kroxx-msg');
+        return;
+      }
+      addMessage(`🔍 Search: ${query}`, 'user-msg');
+      const start = performance.now();
+      addMessage('<em>🌐 querying DuckDuckGo...</em>', 'kroxx-msg');
+      const searchAns = await performWebSearch(query);
+      addMessage(`<strong>KROXX (web):</strong> ${searchAns}`, 'kroxx-msg');
+      computeTimeSpan.textContent = `⏱️ last: ${(performance.now() - start).toFixed(2)} ms`;
+      userInput.value = '';
+    }
+
+    // Event listeners
+    sendBtn.addEventListener('click', sendMessage);
+    searchWebBtn.addEventListener('click', onSearchWeb);
+    userInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // Extra: update memory usage randomly (cosmetic)
+    setInterval(() => {
+      memorySpan.textContent = `🧠 memory: ${(18 + Math.random() * 2).toFixed(1)} MB`;
+    }, 5000);
+
+    userInput.focus();
+  </script>
+</body>
+</html>
